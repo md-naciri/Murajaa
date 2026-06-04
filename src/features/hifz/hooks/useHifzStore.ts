@@ -12,6 +12,9 @@ export interface HifzState {
   appStartDate: string | null; // The date the app was first setup
   remindersEnabled: boolean; // Whether reminders are enabled (default: true)
   reminderTime: string; // Time to trigger notification (format: HH:MM, default: 20:00)
+  settings_updated_at: string | null;
+  preferences_sync_status: 'synced' | 'pending_upload';
+  cloudHydrationState: 'idle' | 'in_progress' | 'completed' | 'failed';
 }
 
 export interface HifzActions {
@@ -27,6 +30,8 @@ export interface HifzActions {
   setRemindersEnabled: (enabled: boolean) => void;
   setReminderTime: (timeStr: string) => void;
   resetHifzStore: () => void;
+  setPreferencesSyncStatus: (status: 'synced' | 'pending_upload') => void;
+  setCloudHydrationState: (state: 'idle' | 'in_progress' | 'completed' | 'failed') => void;
 }
 
 export const useHifzStore = create<HifzState & HifzActions>((set) => ({
@@ -40,20 +45,54 @@ export const useHifzStore = create<HifzState & HifzActions>((set) => ({
   appStartDate: null,
   remindersEnabled: true,
   reminderTime: '20:00',
+  settings_updated_at: null,
+  preferences_sync_status: 'synced',
+  cloudHydrationState: 'idle',
 
-  setMemorizedEighths: (amount) => set({ memorizedEighths: amount }),
-  setMemorizationMode: (mode) => set({ memorizationMode: mode }),
-  setMemorizedAtWeekStart: (amount) => set({ memorizedAtWeekStart: amount }),
-  setWeekStartSavedDate: (dateStr) => set({ weekStartSavedDate: dateStr }),
-  setIzharDay: (day) => set({ izharDay: day }),
-  addMemorizedEighths: (amount) => set((state) => ({ 
-    memorizedEighths: Math.max(0, state.memorizedEighths + amount)
-  })),
-  completeOnboarding: () => set({ hasCompletedOnboarding: true }),
+  setMemorizedEighths: (amount) => set((state) => {
+    if (state.cloudHydrationState === 'in_progress' || state.cloudHydrationState === 'failed') return { memorizedEighths: amount };
+    return { memorizedEighths: amount, settings_updated_at: new Date().toISOString(), preferences_sync_status: 'pending_upload' };
+  }),
+  setMemorizationMode: (mode) => set((state) => {
+    if (state.cloudHydrationState === 'in_progress' || state.cloudHydrationState === 'failed') return { memorizationMode: mode };
+    return { memorizationMode: mode, settings_updated_at: new Date().toISOString(), preferences_sync_status: 'pending_upload' };
+  }),
+  setMemorizedAtWeekStart: (amount) => set((state) => {
+    if (state.cloudHydrationState === 'in_progress' || state.cloudHydrationState === 'failed') return { memorizedAtWeekStart: amount };
+    return { memorizedAtWeekStart: amount, settings_updated_at: new Date().toISOString(), preferences_sync_status: 'pending_upload' };
+  }),
+  setWeekStartSavedDate: (dateStr) => set((state) => {
+    if (state.cloudHydrationState === 'in_progress' || state.cloudHydrationState === 'failed') return { weekStartSavedDate: dateStr };
+    return { weekStartSavedDate: dateStr, settings_updated_at: new Date().toISOString(), preferences_sync_status: 'pending_upload' };
+  }),
+  setIzharDay: (day) => set((state) => {
+    if (state.cloudHydrationState === 'in_progress' || state.cloudHydrationState === 'failed') return { izharDay: day };
+    return { izharDay: day, settings_updated_at: new Date().toISOString(), preferences_sync_status: 'pending_upload' };
+  }),
+  addMemorizedEighths: (amount) => set((state) => {
+    const newAmount = Math.max(0, state.memorizedEighths + amount);
+    if (state.cloudHydrationState === 'in_progress' || state.cloudHydrationState === 'failed') return { memorizedEighths: newAmount };
+    return { memorizedEighths: newAmount, settings_updated_at: new Date().toISOString(), preferences_sync_status: 'pending_upload' };
+  }),
+  completeOnboarding: () => set((state) => {
+    if (state.cloudHydrationState === 'in_progress' || state.cloudHydrationState === 'failed') return { hasCompletedOnboarding: true };
+    return { hasCompletedOnboarding: true, settings_updated_at: new Date().toISOString(), preferences_sync_status: 'pending_upload' };
+  }),
   _setHydrated: (persistedState) => set({ ...persistedState, _hasHydrated: true }),
-  setAppStartDate: (dateStr) => set({ appStartDate: dateStr }),
-  setRemindersEnabled: (enabled) => set({ remindersEnabled: enabled }),
-  setReminderTime: (timeStr) => set({ reminderTime: timeStr }),
+  setAppStartDate: (dateStr) => set((state) => {
+    if (state.cloudHydrationState === 'in_progress' || state.cloudHydrationState === 'failed') return { appStartDate: dateStr };
+    return { appStartDate: dateStr, settings_updated_at: new Date().toISOString(), preferences_sync_status: 'pending_upload' };
+  }),
+  setRemindersEnabled: (enabled) => set((state) => {
+    if (state.cloudHydrationState === 'in_progress' || state.cloudHydrationState === 'failed') return { remindersEnabled: enabled };
+    return { remindersEnabled: enabled, settings_updated_at: new Date().toISOString(), preferences_sync_status: 'pending_upload' };
+  }),
+  setReminderTime: (timeStr) => set((state) => {
+    if (state.cloudHydrationState === 'in_progress' || state.cloudHydrationState === 'failed') return { reminderTime: timeStr };
+    return { reminderTime: timeStr, settings_updated_at: new Date().toISOString(), preferences_sync_status: 'pending_upload' };
+  }),
+  setPreferencesSyncStatus: (status) => set({ preferences_sync_status: status }),
+  setCloudHydrationState: (status) => set({ cloudHydrationState: status }),
   resetHifzStore: () => set({
     memorizedEighths: 0,
     memorizationMode: 'forward',
@@ -64,6 +103,9 @@ export const useHifzStore = create<HifzState & HifzActions>((set) => ({
     appStartDate: null,
     remindersEnabled: true,
     reminderTime: '20:00',
+    settings_updated_at: null,
+    preferences_sync_status: 'synced',
+    cloudHydrationState: 'idle',
     _hasHydrated: true,
   }),
 }));
@@ -84,6 +126,7 @@ export const rehydrateHifzStore = async (uid: string, isReturningUser: boolean =
     if (data) {
       const parsed = JSON.parse(data);
       useHifzStore.getState()._setHydrated(parsed);
+      useHifzStore.getState().setCloudHydrationState('idle');
     } else {
       // If no data exists for this user, reset to empty state
       useHifzStore.getState()._setHydrated({
@@ -96,7 +139,12 @@ export const rehydrateHifzStore = async (uid: string, isReturningUser: boolean =
         appStartDate: null,
         remindersEnabled: true,
         reminderTime: '20:00',
+        settings_updated_at: null,
+        preferences_sync_status: 'synced',
+        cloudHydrationState: 'idle', // will be immediately set to in_progress below
       });
+      useHifzStore.getState().setCloudHydrationState('in_progress');
+      console.log(`[HYDRATION_STATE] Transition: idle -> in_progress`);
     }
   } catch (e) {
     console.error("Failed to parse hifz state", e);
@@ -122,7 +170,9 @@ useHifzStore.subscribe((state, prevState) => {
     state.izharDay !== prevState.izharDay ||
     state.hasCompletedOnboarding !== prevState.hasCompletedOnboarding ||
     state.remindersEnabled !== prevState.remindersEnabled ||
-    state.reminderTime !== prevState.reminderTime
+    state.reminderTime !== prevState.reminderTime ||
+    state.settings_updated_at !== prevState.settings_updated_at ||
+    state.preferences_sync_status !== prevState.preferences_sync_status
   ) {
     const stateToSave = {
       memorizedEighths: state.memorizedEighths,
@@ -134,6 +184,8 @@ useHifzStore.subscribe((state, prevState) => {
       appStartDate: state.appStartDate,
       remindersEnabled: state.remindersEnabled,
       reminderTime: state.reminderTime,
+      settings_updated_at: state.settings_updated_at,
+      preferences_sync_status: state.preferences_sync_status,
     };
     storageAdapter.setItem(`murajaa-hifz-state-${currentHifzUid}`, JSON.stringify(stateToSave));
   }
