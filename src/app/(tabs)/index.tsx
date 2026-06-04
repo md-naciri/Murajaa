@@ -22,6 +22,7 @@ import {
 } from '@/core/domain/hizbMath';
 import { DatabaseService } from '@/data/db/DatabaseService';
 import * as NotificationService from '@/data/services/NotificationService';
+import { SyncService } from '@/data/sync/SyncService';
 import { useHifzStore } from '@/features/hifz/hooks/useHifzStore';
 import { useAuthStore } from '@/features/auth/hooks/useAuthStore';
 import { Ionicons } from '@expo/vector-icons';
@@ -86,16 +87,8 @@ export default function TodayScreen() {
   const [newHifzAmount, setNewHifzAmount] = useState(1); // default +1 eighth
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successData, setSuccessData] = useState<{ amount: number; range: string } | null>(null);
-
   const completedMissedIdsRef = useRef<Set<string>>(new Set());
   const lastTodayRef = useRef(today);
-
-  // Initialize app start date if missing
-  useEffect(() => {
-    if (!appStartDate) {
-      setAppStartDate(todayStr(0));
-    }
-  }, [appStartDate]);
 
   // Load today's and past logs whenever this screen comes into focus
   useFocusEffect(
@@ -103,8 +96,9 @@ export default function TodayScreen() {
       let isActive = true;
       const fetchLogs = async () => {
         // Commit weekly progress freeze on week cycle boundary
+        // Do NOT freeze empty states on a fresh hydration cycle! Wait for cloud/onboarding.
         const currentWeekStart = weekDates[0];
-        if (weekStartSavedDate !== currentWeekStart) {
+        if (appStartDate && weekStartSavedDate !== currentWeekStart) {
           setWeekStartSavedDate(currentWeekStart);
           setMemorizedAtWeekStart(memorizedEighths);
         }
@@ -207,6 +201,9 @@ export default function TodayScreen() {
       completedMissedIdsRef.current.add(task.id);
       setMissedTasks(prev => prev.map(t => t.id === task.id ? { ...t, isCompleted: true } : t));
     }
+    
+    // Explicitly dispatch background sync after user mutation
+    SyncService.syncAll();
   };
 
   const handleToggleReview = async () => {
@@ -225,9 +222,12 @@ export default function TodayScreen() {
       setCompletedReview(true);
       await NotificationService.updateSchedule(remindersEnabled, reminderTime, true);
     }
+
+    // Explicitly dispatch background sync after user mutation
+    SyncService.syncAll();
   };
 
-  const handleAddHifz = () => {
+  const handleAddHifz = async () => {
     if (newHifzAmount <= 0) return;
 
     const newTotal = Math.min(TOTAL_EIGHTHS, memorizedEighths + newHifzAmount);
@@ -245,8 +245,11 @@ export default function TodayScreen() {
     addMemorizedEighths(addedAmount);
     
     // Log the memorization using the updated DatabaseService with the exact range
-    DatabaseService.addLog(today, 'memorization', addedAmount, rangeStr);
+    await DatabaseService.addLog(today, 'memorization', addedAmount, rangeStr);
     
+    // Explicitly dispatch background sync after user mutation
+    SyncService.syncAll();
+
     setShowAddModal(false);
 
     setSuccessData({ amount: addedAmount, range: rangeStr });

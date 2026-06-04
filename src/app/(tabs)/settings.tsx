@@ -9,6 +9,7 @@ import * as NotificationService from '@/data/services/NotificationService';
 import { useHifzStore } from '@/features/hifz/hooks/useHifzStore';
 import { useAuthStore } from '@/features/auth/hooks/useAuthStore';
 import { useProfileStore } from '@/features/profile/hooks/useProfileStore';
+import { SyncService } from '@/data/sync/SyncService';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
@@ -133,6 +134,9 @@ export default function SettingsScreen() {
     setShowResetConfirmModal(false);
     setReenterAmount('');
     setShowReenterModal(true);
+    
+    // Dispatch sync explicitly
+    SyncService.syncAll();
   };
 
   const handleSaveReenter = async () => {
@@ -154,6 +158,9 @@ export default function SettingsScreen() {
     if (Platform.OS !== 'web') {
       Alert.alert('تم التحديث بنجاح 🎉', 'تم حفظ محفوظك بالاتجاه الجديد وتحديث خطة مراجعتك.', [{ text: 'حسناً' }]);
     }
+    
+    // Dispatch sync explicitly
+    SyncService.syncAll();
   };
 
   const previewReenterVal = parseInt(reenterAmount, 10);
@@ -187,6 +194,9 @@ export default function SettingsScreen() {
       setRemindersEnabled(false);
       await NotificationService.updateSchedule(false, reminderTime, false);
     }
+    
+    // Dispatch sync explicitly
+    SyncService.syncAll();
   };
 
   const handleSaveTime = async () => {
@@ -200,6 +210,9 @@ export default function SettingsScreen() {
     const logs = await DatabaseService.getLogsForDate(todayStr(0));
     const isReviewDoneToday = logs.some(l => l.task_type === 'review');
     await NotificationService.updateSchedule(remindersEnabled, newTime, isReviewDoneToday);
+    
+    // Dispatch sync explicitly
+    SyncService.syncAll();
   };
 
   const pct = Math.round((memorizedEighths / TOTAL_EIGHTHS) * 100);
@@ -267,7 +280,14 @@ export default function SettingsScreen() {
         {/* Week Start Day */}
         <View style={{ marginBottom: 20 }}>
           <Text style={label}>يوم بداية المراجعة الأسبوعية:</Text>
-          <Select selectedValue={izharDay} onValueChange={setIzharDay} options={DAY_OPTIONS} />
+          <Select 
+            selectedValue={izharDay} 
+            onValueChange={(val) => {
+              setIzharDay(val);
+              SyncService.syncAll();
+            }} 
+            options={DAY_OPTIONS} 
+          />
         </View>
 
         {/* Direction Mode Selector */}
@@ -431,6 +451,9 @@ export default function SettingsScreen() {
                 const logs = await DatabaseService.getLogsForDate(todayStr(0));
                 const isReviewDoneToday = logs.some(l => l.task_type === 'review');
                 await NotificationService.updateSchedule(remindersEnabled, reminderTime, isReviewDoneToday);
+                
+                // Dispatch sync explicitly
+                SyncService.syncAll();
               }}
             >
               <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 16 }}>حفظ التعديلات</Text>

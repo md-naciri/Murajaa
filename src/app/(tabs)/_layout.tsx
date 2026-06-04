@@ -1,16 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
-import React from 'react';
+import React, { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 
 import { useHifzStore } from '@/features/hifz/hooks/useHifzStore';
 import { useAuthStore } from '@/features/auth/hooks/useAuthStore';
-import { ActivityIndicator, View } from 'react-native';
+import { useSyncAutomation } from '@/data/sync/useSyncAutomation';
 
 const TAB_ICON_SIZE = 24;
 
 export default function TabLayout() {
   const hasCompletedOnboarding = useHifzStore(s => s.hasCompletedOnboarding);
   const _hasHydrated = useHifzStore(s => s._hasHydrated);
+
+  // Initialize background sync orchestration
+  useSyncAutomation();
 
   if (!_hasHydrated) {
     return (
